@@ -25,6 +25,6 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "1.11.4"
-      - run: terraform -chdir=terraform/global fmt -check -recursive
+      - run: terraform -chdir=terraform/global fmt -check -diff -recursive
       - run: terraform -chdir=terraform/global init -backend=false -input=false
       - run: terraform -chdir=terraform/global validate
