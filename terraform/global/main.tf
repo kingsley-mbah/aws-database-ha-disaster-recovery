@@ -47,7 +47,7 @@ module "primary" {
 }
 
 module "secondary" {
-  source    = "./modules/member"
+  source = "./modules/member"
   providers = {
     aws = aws.secondary
   }
