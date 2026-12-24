@@ -1,0 +1,20 @@
+global_name              = "portfolio-dr-lab"
+engine_version           = "REPLACE_WITH_SUPPORTED_VERSION"
+primary_region           = "us-east-1"
+secondary_region         = "us-west-2"
+primary_final_snapshot   = "portfolio-dr-primary-final-001"
+secondary_final_snapshot = "portfolio-dr-secondary-final-001"
+instance_class           = "db.r6g.large"
+primary_network          = {
+  subnet_group       = "REPLACE"
+  security_group_ids = ["sg-REPLACE"]
+  kms_key_arn        = "REPLACE"
+  azs                = ["us-east-1a", "us-east-1b"]
+}
+secondary_network = {
+  subnet_group       = "REPLACE"
+  security_group_ids = ["sg-REPLACE"]
+  kms_key_arn        = "REPLACE"
+  azs                = ["us-west-2a", "us-west-2b"]
+}
+# Inject initial_password through approved secret management, never this file.

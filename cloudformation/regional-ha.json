@@ -1,0 +1,170 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Standalone regional Aurora PostgreSQL HA alternative",
+  "Parameters": {
+    "ClusterName": {
+      "Type": "String"
+    },
+    "EngineVersion": {
+      "Type": "String"
+    },
+    "SubnetGroupName": {
+      "Type": "String"
+    },
+    "SecurityGroupIds": {
+      "Type": "List<AWS::EC2::SecurityGroup::Id>"
+    },
+    "KmsKeyArn": {
+      "Type": "String"
+    },
+    "InstanceClass": {
+      "Type": "String",
+      "Default": "db.r6g.large"
+    },
+    "WriterAz": {
+      "Type": "AWS::EC2::AvailabilityZone::Name"
+    },
+    "ReaderAz": {
+      "Type": "AWS::EC2::AvailabilityZone::Name"
+    },
+    "ProtectDeletion": {
+      "Type": "String",
+      "Default": "true",
+      "AllowedValues": [
+        "true",
+        "false"
+      ]
+    }
+  },
+  "Rules": {
+    "DistinctAzs": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Not": [
+              {
+                "Fn::Equals": [
+                  {
+                    "Ref": "WriterAz"
+                  },
+                  {
+                    "Ref": "ReaderAz"
+                  }
+                ]
+              }
+            ]
+          },
+          "AssertDescription": "Use distinct AZs"
+        }
+      ]
+    }
+  },
+  "Conditions": {
+    "Protect": {
+      "Fn::Equals": [
+        {
+          "Ref": "ProtectDeletion"
+        },
+        "true"
+      ]
+    }
+  },
+  "Resources": {
+    "Cluster": {
+      "Type": "AWS::RDS::DBCluster",
+      "DeletionPolicy": "Snapshot",
+      "UpdateReplacePolicy": "Snapshot",
+      "Properties": {
+        "DBClusterIdentifier": {
+          "Ref": "ClusterName"
+        },
+        "Engine": "aurora-postgresql",
+        "EngineVersion": {
+          "Ref": "EngineVersion"
+        },
+        "DatabaseName": "dr_lab",
+        "MasterUsername": "dbadmin",
+        "ManageMasterUserPassword": true,
+        "DBSubnetGroupName": {
+          "Ref": "SubnetGroupName"
+        },
+        "VpcSecurityGroupIds": {
+          "Ref": "SecurityGroupIds"
+        },
+        "StorageEncrypted": true,
+        "KmsKeyId": {
+          "Ref": "KmsKeyArn"
+        },
+        "BackupRetentionPeriod": 7,
+        "DeletionProtection": {
+          "Fn::If": [
+            "Protect",
+            true,
+            false
+          ]
+        },
+        "CopyTagsToSnapshot": true,
+        "EnableCloudwatchLogsExports": [
+          "postgresql"
+        ]
+      }
+    },
+    "Instance": {
+      "Type": "AWS::RDS::DBInstance",
+      "Properties": {
+        "DBInstanceIdentifier": {
+          "Fn::Sub": "${ClusterName}-1"
+        },
+        "DBClusterIdentifier": {
+          "Ref": "Cluster"
+        },
+        "DBInstanceClass": {
+          "Ref": "InstanceClass"
+        },
+        "Engine": "aurora-postgresql",
+        "DBSubnetGroupName": {
+          "Ref": "SubnetGroupName"
+        },
+        "PubliclyAccessible": false,
+        "AvailabilityZone": {
+          "Ref": "WriterAz"
+        },
+        "PromotionTier": 0
+      }
+    },
+    "Reader": {
+      "Type": "AWS::RDS::DBInstance",
+      "DependsOn": "Instance",
+      "Properties": {
+        "DBInstanceIdentifier": {
+          "Fn::Sub": "${ClusterName}-2"
+        },
+        "DBClusterIdentifier": {
+          "Ref": "Cluster"
+        },
+        "DBInstanceClass": {
+          "Ref": "InstanceClass"
+        },
+        "Engine": "aurora-postgresql",
+        "DBSubnetGroupName": {
+          "Ref": "SubnetGroupName"
+        },
+        "PubliclyAccessible": false,
+        "AvailabilityZone": {
+          "Ref": "ReaderAz"
+        },
+        "PromotionTier": 1
+      }
+    }
+  },
+  "Outputs": {
+    "WriterEndpoint": {
+      "Value": {
+        "Fn::GetAtt": [
+          "Cluster",
+          "Endpoint.Address"
+        ]
+      }
+    }
+  }
+}
